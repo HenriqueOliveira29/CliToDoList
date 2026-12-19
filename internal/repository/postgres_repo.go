@@ -22,7 +22,7 @@ func NewPostgresRepo(db *pgxpool.Pool) *PostgresRepo {
 
 func (r *PostgresRepo) GetAll(ctx context.Context) ([]model.Task, error) {
 	rows, err := r.db.Query(ctx,
-		`SELECT id, title, done, created_at AS "CreatedDate" FROM todos ORDER BY id`)
+		`SELECT id, title, done, created_at AS "CreatedDate" FROM Task ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("query todos: %w", err)
 	}
@@ -37,7 +37,7 @@ func (r *PostgresRepo) GetAll(ctx context.Context) ([]model.Task, error) {
 func (r *PostgresRepo) GetById(ctx context.Context, id int) (model.Task, error) {
 	var task model.Task
 	err := r.db.QueryRow(ctx,
-		`SELECT id, title, done, created_at AS "CreatedDate" FROM todos WHERE id = $1`, id).Scan(&task.Id, &task.Title, &task.Done, &task.CreatedDate)
+		`SELECT id, title, done, created_at AS "CreatedDate" FROM Task WHERE id = $1`, id).Scan(&task.Id, &task.Title, &task.Done, &task.CreatedDate)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return model.Task{}, ErrNotFound
@@ -50,7 +50,7 @@ func (r *PostgresRepo) GetById(ctx context.Context, id int) (model.Task, error) 
 func (r *PostgresRepo) Add(ctx context.Context, task model.Task) (int, error) {
 	var id int
 	err := r.db.QueryRow(ctx,
-		`INSERT INTO todos (title, done) VALUES ($1, $2) RETURNING id`,
+		`INSERT INTO Task (title, done) VALUES ($1, $2) RETURNING id`,
 		task.Title, task.Done,
 	).Scan(&id)
 	if err != nil {
@@ -61,7 +61,7 @@ func (r *PostgresRepo) Add(ctx context.Context, task model.Task) (int, error) {
 
 func (r *PostgresRepo) Update(ctx context.Context, task model.Task) error {
 	tag, err := r.db.Exec(ctx,
-		`UPDATE todos SET title = $1, done = $2 WHERE id = $3`,
+		`UPDATE Task SET title = $1, done = $2 WHERE id = $3`,
 		task.Title, task.Done, task.Id,
 	)
 	if err != nil {
@@ -69,12 +69,12 @@ func (r *PostgresRepo) Update(ctx context.Context, task model.Task) error {
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
-	}
+}
 	return nil
 }
 
 func (r *PostgresRepo) Delete(ctx context.Context, id int) error {
-	tag, err := r.db.Exec(ctx, `DELETE FROM todos WHERE id = $1`, id)
+	tag, err := r.db.Exec(ctx, `DELETE FROM Task WHERE id = $1`, id)
 	if err != nil {
 		return fmt.Errorf("delete todo: %w", err)
 	}
@@ -83,3 +83,26 @@ func (r *PostgresRepo) Delete(ctx context.Context, id int) error {
 	}
 	return nil
 }
+
+func (r *PostgresRepo) AddUser(ctx context.Context, user model.User ) (int, error){
+	var id int
+	err := r.db.QueryRow("INSERT INTO User(username, email, possword) VALUES ($1, $2, $3) RETURNING id", user.Username, user,Email, user.Password).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("Error inserting: %w", err)
+	}
+	return id, nil
+}
+
+func (r.*PostgresRepo) GetUserByEmail(ctx context.Context, email string) (model.User, error) {
+	var user model.User
+	err := r.db.QueryRow("SELECT id, username, email, password, created_at FROM User WHERE email like '$1'")
+		.Scan(&user.Id, &user.Username, &user.Email, &user.Password, &user.CreatedDate)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.User{}, err
+		}
+		return model.User{}, fmt.Errorf("Error on the query %w", err)
+	}
+	return user, nil 
+}
+
